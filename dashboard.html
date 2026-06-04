@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>ADAS Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+  }
+  header {
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge.ok     { background: #1a4731; color: #3fb950; }
+  .badge.alerte { background: #3d2300; color: #f78166; }
+  .badge.danger { background: #5c1a1a; color: #ff4444; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+    padding: 16px 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* Vidéo */
+  .video-card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .video-card img { width: 100%; display: block; }
+  .video-card .label {
+    padding: 8px 14px;
+    font-size: 12px;
+    color: #8b949e;
+  }
+
+  /* Panneau droite */
+  .side { display: flex; flex-direction: column; gap: 12px; }
+
+  .card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .card h3 {
+    font-size: 12px;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 10px;
+  }
+
+  /* Statut */
+  #status-box {
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    transition: background .3s;
+  }
+  #status-box.niveau-0 { background: #1a4731; border: 1px solid #3fb950; }
+  #status-box.niveau-1 { background: #3d2300; border: 1px solid #f78166; }
+  #status-box.niveau-2 { background: #5c1a1a; border: 1px solid #ff4444; }
+  #status-msg { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+
+  /* Métriques */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .metric {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .metric .val { font-size: 22px; font-weight: 700; color: #58a6ff; }
+  .metric .lbl { font-size: 11px; color: #8b949e; margin-top: 2px; }
+
+  /* Barre EAR */
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .bar-row span:first-child { font-size: 12px; width: 50px; color: #8b949e; }
+  .bar-bg {
+    flex: 1;
+    height: 8px;
+    background: #30363d;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width .3s, background .3s;
+  }
+  .bar-row .val-text { font-size: 12px; width: 38px; text-align: right; color: #e6edf3; }
+
+  /* Logs */
+  #log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  #log-table th {
+    text-align: left;
+    color: #8b949e;
+    padding: 4px 6px;
+    border-bottom: 1px solid #30363d;
+  }
+  #log-table td { padding: 4px 6px; border-bottom: 1px solid #21262d; }
+  .n0 { color: #3fb950; }
+  .n1 { color: #f78166; }
+  .n2 { color: #ff4444; font-weight: 700; }
+
+  .stats-row { display: flex; gap: 8px; }
+  .stat-box {
+    flex: 1;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .stat-box .n { font-size: 24px; font-weight: 700; }
+  .stat-box .t { font-size: 11px; color: #8b949e; }
+  .stat-box.danger .n { color: #ff4444; }
+  .stat-box.alerte .n { color: #f78166; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚗 ADAS — Détection Fatigue Conducteur</h1>
+  <span id="header-badge" class="badge ok">ÉVEILLÉ</span>
+  <span style="margin-left:auto;font-size:12px;color:#8b949e" id="session-time"></span>
+</header>
+
+<div class="main">
+
+  <!-- Vidéo -->
+  <div class="video-card">
+    <img src="/video" alt="Flux caméra">
+    <div class="label">Flux caméra temps réel · MediaPipe Face Mesh</div>
+  </div>
+
+  <!-- Panneau droite -->
+  <div class="side">
+
+    <!-- Statut -->
+    <div id="status-box" class="niveau-0">
+      <div id="status-msg">Conducteur éveillé</div>
+      <div style="font-size:12px;color:#8b949e;margin-top:4px">Surveillance active</div>
+    </div>
+
+    <!-- Statistiques session -->
+    <div class="card">
+      <h3>Session</h3>
+      <div class="stats-row">
+        <div class="stat-box alerte">
+          <div class="n" id="stat-alertes">0</div>
+          <div class="t">Alertes</div>
+        </div>
+        <div class="stat-box danger">
+          <div class="n" id="stat-dangers">0</div>
+          <div class="t">Dangers</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Métriques en temps réel -->
+    <div class="card">
+      <h3>Métriques temps réel</h3>
+
+      <!-- EAR -->
+      <div class="bar-row">
+        <span>EAR</span>
+        <div class="bar-bg">
+          <div class="bar-fill" id="bar-ear" style="width:50%;background:#58a6ff"></div>
+        </div>
+        <span class="val-text" id="val-ear">0.00</span>
+      </div>
+
+      <!-- Roll -->
+      <div class="bar-row">
+        <span>Roll</span>
+        <div class="bar-bg">
+          <div class="bar-fill" id="bar-roll" style="width:0%;background:#f78166"></div>
+        </div>
+        <span class="val-text" id="val-roll">0°</span>
+      </div>
+
+      <!-- Pitch -->
+      <div class="bar-row">
+        <span>Pitch</span>
+        <div class="bar-bg">
+          <div class="bar-fill" id="bar-pitch" style="width:0%;background:#f78166"></div>
+        </div>
+        <span class="val-text" id="val-pitch">0°</span>
+      </div>
+
+      <div class="metrics" style="margin-top:10px">
+        <div class="metric">
+          <div class="val" id="m-ear-frames">0</div>
+          <div class="lbl">Frames yeux</div>
+        </div>
+        <div class="metric">
+          <div class="val" id="m-head-frames">0</div>
+          <div class="lbl">Frames tête</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arduino -->
+    <div class="card">
+      <h3>Arduino</h3>
+      <div id="arduino-status" style="font-size:13px"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Logs -->
+<div style="max-width:1200px;margin:0 auto 24px;padding:0 24px">
+  <div class="card">
+    <h3>Historique des événements</h3>
+    <div style="overflow-x:auto;margin-top:8px">
+      <table id="log-table">
+        <thead>
+          <tr>
+            <th>Heure</th>
+            <th>Niveau</th>
+            <th>EAR</th>
+            <th>Roll</th>
+            <th>Pitch</th>
+          </tr>
+        </thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const niveauLabel = ['ÉVEILLÉ', 'ALERTE', 'DANGER'];
+const niveauClass = ['ok', 'alerte', 'danger'];
+const msgColor    = ['#3fb950', '#f78166', '#ff4444'];
+
+async function updateState() {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+
+    const n = s.niveau;
+
+    // Badge + statut
+    const badge = document.getElementById('header-badge');
+    badge.textContent = niveauLabel[n];
+    badge.className = 'badge ' + niveauClass[n];
+
+    const box = document.getElementById('status-box');
+    box.className = 'niveau-' + n;
+
+    document.getElementById('status-msg').textContent = s.message;
+    document.getElementById('status-msg').style.color = msgColor[n];
+
+    // Stats
+    document.getElementById('stat-alertes').textContent = s.total_alertes;
+    document.getElementById('stat-dangers').textContent = s.total_dangers;
+
+    // Barres
+    const earPct  = Math.min(100, (s.ear / 0.5) * 100);
+    const rollPct = Math.min(100, (Math.abs(s.roll) / 45) * 100);
+    const pitchPct= Math.min(100, (Math.abs(s.pitch) / 30) * 100);
+
+    setBar('bar-ear',   'val-ear',   earPct,   s.ear.toFixed(3),
+           s.ear < 0.25 ? '#ff4444' : '#58a6ff');
+    setBar('bar-roll',  'val-roll',  rollPct,  s.roll.toFixed(1)+'°',
+           Math.abs(s.roll) > 20 ? '#ff4444' : '#f78166');
+    setBar('bar-pitch', 'val-pitch', pitchPct, s.pitch.toFixed(1)+'°',
+           s.pitch < -15 ? '#ff4444' : '#f78166');
+
+    document.getElementById('m-ear-frames').textContent  = s.ear_counter;
+    document.getElementById('m-head-frames').textContent = s.head_counter;
+
+    // Arduino
+    const ard = document.getElementById('arduino-status');
+    ard.innerHTML = s.arduino
+      ? '<span style="color:#3fb950">● Connecté — LED + Servo actifs</span>'
+      : '<span style="color:#f78166">● Non connecté — mode visuel</span>';
+
+    // Session
+    document.getElementById('session-time').textContent = 'Démarré à ' + s.session_start;
+
+  } catch(e) {}
+}
+
+function setBar(barId, valId, pct, text, color) {
+  const bar = document.getElementById(barId);
+  bar.style.width   = pct + '%';
+  bar.style.background = color;
+  document.getElementById(valId).textContent = text;
+}
+
+async function updateLogs() {
+  try {
+    const r = await fetch('/api/logs');
+    const logs = await r.json();
+    const body = document.getElementById('log-body');
+    body.innerHTML = logs.slice().reverse().slice(0, 20).map(l => `
+      <tr>
+        <td>${l.timestamp.split(' ')[1]}</td>
+        <td class="n${l.niveau}">${['Éveillé','Alerte','Danger'][l.niveau]}</td>
+        <td>${l.ear}</td>
+        <td>${l.roll}°</td>
+        <td>${l.pitch}°</td>
+      </tr>`).join('');
+  } catch(e) {}
+}
+
+setInterval(updateState, 500);
+setInterval(updateLogs,  3000);
+updateState();
+updateLogs();
+</script>
+</body>
+</html>

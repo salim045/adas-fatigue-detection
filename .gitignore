@@ -1,0 +1,6 @@
+adas_env/
+__pycache__/
+*.pyc
+*.log
+adas_logs.csv
+test_frame*.jpg
